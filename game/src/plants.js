@@ -1,113 +1,202 @@
-// Plants: per-crop silhouette painters with growth stages and wind sway
-import { CROPS_BY_ID, SEASONS } from './config.js';
+import { TAU, lerp } from './util.js';
+import { CROPS_BY_ID } from './config.js';
 
-// draw one plant centered at (x, groundY); scale from stage+progress; sway from wind
-export function drawPlant(ctx, plot, x, y, time, wind) {
-  if (!plot.crop) { // tilled-with-seed hint
-    ctx.fillStyle = 'rgba(255,255,255,0.14)';
-    ctx.beginPath(); ctx.arc(x, y - 3, 3, 0, 7); ctx.fill();
-    return;
+const STAGE = [0, 0.35, 0.7, 1];
+
+function leaves(ctx, x, y, len, spread, color, tilt) {
+  ctx.fillStyle = color;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(side * spread * 0.55, -len * 0.3, spread, len * 0.4, side * 0.7, 0, TAU);
+    ctx.fill();
   }
-  const c = CROPS_BY_ID[plot.crop];
-  const season = SEASONS.find(s => s.id === c.seasons[0]);
-  const grow = [0, 0.35, 0.7, 1][plot.stage] + plot.progress * 0.28;
-  const h = 14 + grow * 52;
-  const sway = Math.sin(time * 1.8 + x * 0.05) * (2.2 + wind * 2.6) * grow;
-  ctx.save(); ctx.translate(x, y);
-  const droop = plot.wilting ? 0.6 : 1;
-  ctx.strokeStyle = c.stem; ctx.lineWidth = 2.4;
-  ctx.beginPath(); ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(sway * 0.5, -h * 0.55 * droop, sway, -h * droop); ctx.stroke();
-  const painters = { flower: drawFlower, thistle: drawThistle, root: drawRoot, leafy: drawLeafy, berry: drawBerry, gourd: drawGourd, fern: drawFern };
-  (painters[c.kind] || drawFlower)(ctx, c, sway, -h * droop, grow, plot.stage, time, h);
   ctx.restore();
 }
 
-function drawFlower(ctx, c, sway, top, grow, stage, time) {
-  if (stage < 2) return leaves(ctx, top, grow, c.leaf, sway);
-  const r = 4 + grow * 7, bloom = stage === 3;
-  ctx.save(); ctx.translate(sway, top);
-  const petals = 6;
-  for (let i = 0; i < petals; i++) {
-    const a = (i / petals) * Math.PI * 2 + Math.sin(time) * 0.05;
-    ctx.fillStyle = bloom ? c.bloom : c.bloom2;
-    ctx.globalAlpha = bloom ? 1 : 0.75;
-    ctx.beginPath(); ctx.ellipse(Math.cos(a) * r * 0.7, Math.sin(a) * r * 0.7, r * 0.48, r * 0.28, a, 0, 7); ctx.fill();
-  }
-  ctx.globalAlpha = 1; ctx.fillStyle = bloom ? '#fff2b0' : c.bloom2;
-  ctx.beginPath(); ctx.arc(0, 0, r * 0.36, 0, 7); ctx.fill();
-  ctx.restore();
-  leaves(ctx, top, grow, c.leaf, sway);
+function stem(ctx, x, baseY, topY, sway, color, width) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x, baseY);
+  ctx.quadraticCurveTo(x + sway * 0.4, (baseY + topY) * 0.5, x + sway, topY);
+  ctx.stroke();
 }
 
-function drawThistle(ctx, c, sway, top, grow, stage) {
-  if (stage < 2) return leaves(ctx, top, grow, c.leaf, sway);
-  ctx.fillStyle = stage === 3 ? c.bloom : c.bloom2;
+function flowerPainter(ctx, plot, cx, y, size, wind, tilt, time) {
+  const petal = size * 0.55;
+  ctx.save();
+  ctx.translate(cx, y);
+  ctx.rotate(tilt);
+  ctx.fillStyle = plot.bloom;
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU + time * 0.15;
+    ctx.beginPath();
+    ctx.ellipse(Math.cos(a) * petal, Math.sin(a) * petal * 0.55, petal * 0.42, petal * 0.6, a, 0, TAU);
+    ctx.fill();
+  }
+  ctx.fillStyle = plot.bloom2;
+  ctx.beginPath();
+  ctx.arc(0, 0, petal * 0.42, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
+function thistlePainter(ctx, plot, cx, y, size, wind, tilt) {
+  ctx.save();
+  ctx.translate(cx, y);
+  ctx.rotate(tilt);
+  ctx.fillStyle = plot.bloom;
   for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2;
-    ctx.beginPath(); ctx.moveTo(sway, top);
-    ctx.lineTo(sway + Math.cos(a) * (5 + grow * 6), top + Math.sin(a) * (5 + grow * 6) - 3);
-    ctx.lineTo(sway + Math.cos(a + 0.5) * 4, top + Math.sin(a + 0.5) * 4 - 1); ctx.closePath(); ctx.fill();
+    const a = -0.6 + (i / 6) * 1.2 + wind;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a) * size * 0.7, Math.sin(a) * size * 0.7 - size * 0.35);
+    ctx.quadraticCurveTo(0, -size * 0.55, 0, 0);
+    ctx.fill();
   }
-  leaves(ctx, top, grow, c.leaf, sway);
+  ctx.fillStyle = plot.bloom2;
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.3, 0, TAU);
+  ctx.fill();
+  ctx.restore();
 }
 
-function drawRoot(ctx, c, sway, top, grow, stage) {
-  leaves(ctx, top, grow, c.leaf, sway, 3, 1.3);
-  if (stage === 3) { ctx.fillStyle = c.bloom; ctx.beginPath(); ctx.arc(0, 2, 5 + grow * 3, 0, 7); ctx.fill(); ctx.fillStyle = c.bloom2; ctx.beginPath(); ctx.arc(0, 3, 3, 0, 7); ctx.fill(); }
+function rootPainter(ctx, plot, cx, y, size, wind, tilt) {
+  ctx.fillStyle = plot.bloom;
+  ctx.beginPath();
+  ctx.ellipse(cx + wind * 0.2, y + size * 0.4, size * 0.9, size * 0.6, 0.2 + tilt, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = plot.bloom2;
+  ctx.beginPath();
+  ctx.arc(cx + wind * 0.2 - size * 0.15, y + size * 0.3, size * 0.2, 0, TAU);
+  ctx.fill();
 }
 
-function drawLeafy(ctx, c, sway, top, grow, stage) {
-  for (let i = -2; i <= 2; i++) {
-    ctx.fillStyle = i % 2 ? c.leaf : c.bloom2;
-    ctx.beginPath(); ctx.ellipse(sway * 0.5 + i * 3, top * 0.5 - Math.abs(i) * 2, 7 * grow, 3 * grow, i * 0.4, 0, 7); ctx.fill();
+function leafyPainter(ctx, plot, cx, y, size, wind, tilt) {
+  ctx.save();
+  ctx.translate(cx, y);
+  ctx.rotate(tilt);
+  ctx.fillStyle = plot.leaf;
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TAU + wind * 0.3;
+    ctx.beginPath();
+    ctx.ellipse(Math.cos(a) * size * 0.8, Math.sin(a) * size * 0.55, size * 0.5, size * 0.35, a, 0, TAU);
+    ctx.fill();
   }
-  leaves(ctx, top, grow, c.leaf, sway);
+  ctx.restore();
 }
 
-function drawBerry(ctx, c, sway, top, grow, stage, time) {
-  leaves(ctx, top, grow, c.leaf, sway);
-  if (stage >= 2) for (let i = 0; i < 3; i++) {
-    const px = sway + [ -6, 5, 0 ][i], py = top * 0.6 + [0, -4, 6][i];
-    ctx.fillStyle = stage === 3 ? c.bloom : c.bloom2;
-    ctx.beginPath(); ctx.arc(px, py, 3 + grow * 2.4, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(px - 1, py - 1, 1, 0, 7); ctx.fill();
+function berryPainter(ctx, plot, cx, y, size, wind, tilt) {
+  ctx.save();
+  ctx.translate(cx, y);
+  ctx.rotate(tilt);
+  ctx.fillStyle = plot.bloom;
+  for (const [dx, dy, r] of [[-0.6, 0.2, 0.42], [0.6, 0.25, 0.4], [0.1, -0.5, 0.5]]) {
+    ctx.beginPath();
+    ctx.arc(dx * size, dy * size, r * size, 0, TAU);
+    ctx.fill();
   }
-}
-
-function drawGourd(ctx, c, sway, top, grow, stage) {
-  leaves(ctx, top, grow, c.leaf, sway, 2, 1.6);
-  if (stage >= 2) {
-    ctx.fillStyle = stage === 3 ? c.bloom : c.bloom2;
-    ctx.beginPath(); ctx.ellipse(0, -4, 6 + grow * 6, 9 + grow * 7, 0.2, 0, 7); ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(0, -4, 4 + grow * 4, 6 + grow * 5, 0.2, 0, 7); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  for (const [dx, dy, r] of [[-0.6, 0.2, 0.42], [0.6, 0.25, 0.4], [0.1, -0.5, 0.5]]) {
+    ctx.beginPath();
+    ctx.arc(dx * size - r * size * 0.3, dy * size - r * size * 0.3, r * size * 0.28, 0, TAU);
+    ctx.fill();
   }
+  ctx.restore();
 }
 
-function drawFern(ctx, c, sway, top, grow, stage, time) {
-  const n = 5;
-  for (let i = 0; i < n; i++) {
-    const a = -1.8 + (i / (n - 1)) * 1.6;
-    const len = (8 + grow * 22) * (1 - Math.abs(i - 2) * 0.18);
-    ctx.strokeStyle = i % 2 ? c.leaf : c.stem; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(0, top * 0.4);
-    ctx.quadraticCurveTo(Math.cos(a) * len * 0.5 + sway, top * 0.4 + Math.sin(a) * len * 0.5, Math.cos(a) * len + sway, top * 0.4 + Math.sin(a) * len);
+function gourdPainter(ctx, plot, cx, y, size, wind, tilt) {
+  ctx.save();
+  ctx.translate(cx, y);
+  ctx.rotate(tilt);
+  ctx.fillStyle = plot.bloom;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, size * 0.75, size * 0.95, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = plot.bloom2;
+  ctx.lineWidth = size * 0.1;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, size * 0.5, size * 0.75, 0, 0, TAU);
+  ctx.stroke();
+  ctx.fillStyle = plot.leaf;
+  ctx.beginPath();
+  ctx.ellipse(0, -size * 0.85, size * 0.3, size * 0.4, 0.5, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
+function fernPainter(ctx, plot, cx, y, size, wind, tilt) {
+  ctx.save();
+  ctx.translate(cx, y);
+  ctx.rotate(tilt);
+  ctx.strokeStyle = plot.leaf;
+  ctx.lineWidth = size * 0.12;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 5; i++) {
+    const a = -0.9 + (i / 4) * 1.8 + wind;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(
+      Math.cos(a) * size * 0.7,
+      Math.sin(a) * size * 0.7 - size * 0.25,
+      Math.cos(a) * size * 1.1,
+      Math.sin(a) * size * 1.1 - size * 0.5
+    );
     ctx.stroke();
   }
-  if (stage === 3) { // pale star-tips
-    for (let i = 0; i < 4; i++) {
-      const a = -1.5 + i * 0.5, len = 10 + grow * 20;
-      ctx.fillStyle = c.bloom; ctx.beginPath();
-      ctx.arc(Math.cos(a) * len + sway, top * 0.4 + Math.sin(a) * len, 1.6 + Math.sin(time * 3 + i) * 0.4, 0, 7); ctx.fill();
+  if (plot.stage >= 3) {
+    ctx.fillStyle = plot.bloom;
+    for (let i = 0; i < 5; i++) {
+      const a = -0.9 + (i / 4) * 1.8 + wind;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * size * 1.1, Math.sin(a) * size * 1.1 - size * 0.5, size * 0.12, 0, TAU);
+      ctx.fill();
     }
   }
+  ctx.restore();
 }
 
-function leaves(ctx, top, grow, color, sway, n = 2, sz = 1.35) {
-  for (let i = 0; i < n; i++) {
-    const y = top * 0.55 + i * 9;
-    ctx.fillStyle = color;
-    ctx.beginPath(); ctx.ellipse(sway * 0.6 - 7 * sz, y, 8 * sz * grow, 3.4 * sz * grow, -0.5, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(sway * 0.6 + 7 * sz, y + 4, 8 * sz * grow, 3.4 * sz * grow, 0.5, 0, 7); ctx.fill();
+export function drawPlant(ctx, plot, x, y, time, wind) {
+  const crop = CROPS_BY_ID[plot.crop];
+  if (!crop) return;
+  // painters read the crop's colours and kind from the plot; project them once
+  const p = { ...plot, stem: crop.stem, leaf: crop.leaf, bloom: crop.bloom, bloom2: crop.bloom2, kind: crop.kind };
+  const grow = STAGE[p.stage] + (p.progress || 0) * 0.28;
+  const height = 14 + grow * 52;
+  const wilt = p.wilting ? 0.6 : 1;
+  const sway = Math.sin(time * 1.8 + x * 0.05) * 3 * (wind * 0.7 + 0.3);
+  const topY = y - height * wilt;
+  const tilt = sway * 0.05;
+
+  stem(ctx, x, y, topY, sway, p.stem, 2 + grow * 1.5);
+
+  if (grow < 0.3) {
+    leaves(ctx, x, topY + height * 0.1, 6 + grow * 10, 5, p.leaf, tilt);
+    return;
   }
+
+  leaves(ctx, x, topY + height * 0.3, 7 + grow * 8, 6, p.leaf, tilt);
+
+  if (grow < 0.6) {
+    leaves(ctx, x, topY + height * 0.12, 6 + grow * 8, 5, p.leaf, tilt);
+    return;
+  }
+
+  const size = height * 0.24;
+  const kind = p.kind || 'flower';
+  const painters = {
+    flower: flowerPainter,
+    thistle: thistlePainter,
+    root: rootPainter,
+    leafy: leafyPainter,
+    berry: berryPainter,
+    gourd: gourdPainter,
+    fern: fernPainter,
+  };
+  const paint = painters[kind] || flowerPainter;
+  paint(ctx, p, x, topY, size, wind, tilt, time);
 }
