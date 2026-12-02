@@ -119,8 +119,7 @@ function drawCalendar(ctx, s) {
     ctx.fillText(season.name, sx + 6, y + 12);
     ctx.fillStyle = i === s.season ? '#ffffff' : 'rgba(255,255,255,0.5)';
     ctx.font = '10px sans-serif';
-    ctx.fillText(`${s.dayOfSeason}/${season.days}`, sx + 6, y + 26);
-    // day marker within active segment
+    ctx.fillText(i === s.season ? `${s.dayOfSeason}/${season.days}` : `${season.days}d`, sx + 6, y + 26);   // day marker within active segment
     if (i === s.season) {
       const fx = sx + (s.dayOfSeason / season.days) * segW;
       ctx.strokeStyle = '#ffffff';

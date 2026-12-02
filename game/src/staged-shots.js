@@ -92,3 +92,16 @@ export function applyShot(s, ui) {
     window.__shotReady = true;
   }, 400);
 }
+
+// auto-run: stage the requested shot once the game boots
+{
+  const params = new URLSearchParams(location.search);
+  if (params.get('shot')) {
+    setTimeout(() => {
+      const g = window.game;
+      if (!g) { window.__shotError = 'no window.game'; return; }
+      shots[params.get('shot')](g.state, g.ui);
+      window.__shotReady = true;
+    }, 400);
+  }
+}

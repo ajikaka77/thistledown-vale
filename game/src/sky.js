@@ -17,15 +17,13 @@ function keyColors(seasonIdx) {
 }
 
 function nightness(t) {
-  // 0 at day, ramps toward 1 near night edges
-  const d1 = Math.abs(t - 0.0);
-  const d2 = Math.abs(t - 0.5);
-  const nearNight = Math.max(
-    1 - Math.abs(t - 0.08) / 0.2,
-    1 - Math.abs(t - 0.92) / 0.2
+  // 0 during the day, ramps to 1 in the night around t=0 and t=1
+  const dEdge = Math.min(
+    Math.min(Math.abs(t - 0.0), Math.abs(t - 1.0)),
+    Math.abs(t - 0.08) < 0.2 ? Math.abs(t - 0.08) : 99,
+    Math.abs(t - 0.92) < 0.2 ? Math.abs(t - 0.92) : 99
   );
-  const d = Math.min(d1, d2, nearNight);
-  return clamp(1 - d * 4, 0, 1);
+  return clamp(1 - dEdge * 4, 0, 1);
 }
 
 export function initSky(seed) {
@@ -186,7 +184,7 @@ export function drawClouds(ctx, s, time, dt) {
     for (let b = 0; b < nBlobs; b++) {
       const bx = c.x + (b - 1) * 38 * scl;
       const by = baseY + Math.sin(b * 1.7 + c.layer) * 8 * scl;
-      const br = 22 + 18 * Math.sin(b * 2.3 + c.layer * 3) * scl;
+      const br = Math.max(6, 22 + 18 * Math.sin(b * 2.3 + c.layer * 3) * scl);
       ctx.beginPath();
       ctx.ellipse(bx, by, br * 1.4, br, 0, 0, TAU);
       ctx.fill();

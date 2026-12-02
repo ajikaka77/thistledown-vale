@@ -97,7 +97,7 @@ export function nextDay(s) {
 }
 
 export function advanceTime(s, dt) {
-  s.time += dt / TIME.DAY_SECONDS;
+  s.time += dt / 1000 / TIME.DAY_SECONDS;
   while (s.time >= 1) {
     s.time -= 1;
     nextDay(s);

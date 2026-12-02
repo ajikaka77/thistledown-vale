@@ -2,7 +2,7 @@ import { W, H, TAU, rng, clamp, lerp, easeInOut } from './util.js';
 import { CROPS_BY_ID } from './config.js';
 import { newState, advanceTime } from './sim.js';
 import { initSky, skyColors, drawSky, drawClouds, drawGodRays } from './sky.js';
-import { GEO, initWorld, drawWorld, drawTrees, drawStand, drawBed, drawPond, drawWell } from './world.js';
+import { GEO, initWorld, drawWorld, drawTrees, drawStand, drawBed, drawPond, drawWell, roundedRect } from './world.js';
 import { drawPlant } from './plants.js';
 import { initEntities, updateEntities, drawEntities } from './entities.js';
 import { initWeather, updateWeather, drawWeather } from './weather.js';
@@ -10,9 +10,12 @@ import { hudTick, drawHUD } from './hud.js';
 import { createInput, drawCursor } from './tools.js';
 import { sfxWater, sfxPlant, sfxHarvest, sfxCoin } from './audio.js';
 
+let canvasCtx = null;
+
 export function boot() {
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
+  canvasCtx = ctx;
   canvas.width = W;
   canvas.height = H;
 
@@ -147,19 +150,20 @@ export function boot() {
     ctx.closePath();
     ctx.fill();
 
-    drawWorld(ctx, s);
+    drawWorld(ctx, s, s.time, dt);
     drawTrees(ctx, s, s.time);
     drawStand(ctx, s, s.time);
     for (const bed of GEO.beds) {
-      drawBed(ctx, s, bed);
+      drawBed(ctx, bed, s);
     }
     // plants in bed order
     for (let i = 0; i < s.plots.length; i++) {
       const p = s.plots[i];
       if (!p.crop) continue;
       const bed = GEO.beds[p.bed];
-      const cx = bed.x + 8 + p.tile * 62 + 31;
-      const cy = bed.y + 8 + 31;
+      const tw = bed.w / 2, th = bed.h / 2;
+      const cx = bed.x + (p.tile % 2) * tw + tw / 2;
+      const cy = bed.y + Math.floor(p.tile / 2) * th + th * 0.72;
       drawPlant(ctx, p, cx, cy, s.time, (s.weather && s.weather.wind) || 0);
     }
     drawPond(ctx, s, s.time);
@@ -213,6 +217,8 @@ export function boot() {
   requestAnimationFrame(loop);
 }
 
+boot();
+
 export function drawWateringCan(cx, cy, tilt, pour, t) {
   const scale = 1.25;
   const ctx = canvasCtx;
@@ -231,7 +237,7 @@ export function drawWateringCan(cx, cy, tilt, pour, t) {
 
   // body
   ctx.fillStyle = '#8a6a42';
-  roundedRect2(ctx, -20, -18, 40, 30, 5);
+  roundedRect(ctx, -20, -18, 40, 30, 5);
   ctx.fill();
   // ribs
   ctx.strokeStyle = '#5a3f26';
@@ -268,5 +274,3 @@ export function drawWateringCan(cx, cy, tilt, pour, t) {
   }
   ctx.restore();
 }
-
-let canvasCtx = null;

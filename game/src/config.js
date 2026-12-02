@@ -1,6 +1,7 @@
 export const CROPS = [
   {
     id: 'sunpetal',
+    seasons: ['spring', 'summer'],
     name: 'Sunpetal',
     cost: 12,
     sell: 26,
@@ -14,6 +15,7 @@ export const CROPS = [
   },
   {
     id: 'moonbelle',
+    seasons: ['summer', 'autumn'],
     name: 'Moonbelle',
     cost: 18,
     sell: 44,
@@ -27,6 +29,7 @@ export const CROPS = [
   },
   {
     id: 'duskthistle',
+    seasons: ['autumn', 'winter'],
     name: 'Duskthistle',
     cost: 10,
     sell: 22,
@@ -40,6 +43,7 @@ export const CROPS = [
   },
   {
     id: 'emberroot',
+    seasons: ['summer', 'autumn'],
     name: 'Emberroot',
     cost: 14,
     sell: 30,
@@ -53,6 +57,7 @@ export const CROPS = [
   },
   {
     id: 'frostleaf',
+    seasons: ['winter', 'spring'],
     name: 'Frostleaf',
     cost: 16,
     sell: 36,
@@ -66,6 +71,7 @@ export const CROPS = [
   },
   {
     id: 'goldberry',
+    seasons: ['summer'],
     name: 'Goldberry',
     cost: 22,
     sell: 58,
@@ -79,6 +85,7 @@ export const CROPS = [
   },
   {
     id: 'rainbell',
+    seasons: ['spring'],
     name: 'Rainbell',
     cost: 15,
     sell: 34,
@@ -92,6 +99,7 @@ export const CROPS = [
   },
   {
     id: 'hollowgourd',
+    seasons: ['autumn'],
     name: 'Hollowgourd',
     cost: 20,
     sell: 52,
@@ -105,6 +113,7 @@ export const CROPS = [
   },
   {
     id: 'starfern',
+    seasons: ['winter'],
     name: 'Starfern',
     cost: 25,
     sell: 72,
